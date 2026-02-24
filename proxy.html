@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Proxy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:      #0a0a0f;
+    --surface: #12121a;
+    --border:  #1e1e2e;
+    --accent:  #00ffa3;
+    --accent2: #ff6b6b;
+    --accent3: #ffb700;
+    --text:    #e8e8f0;
+    --muted:   #555570;
+    --glow:    0 0 20px rgba(0,255,163,0.25);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,163,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,163,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── TOP BAR ── */
+  #topbar {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  #logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+    white-space: nowrap;
+    text-shadow: var(--glow);
+    cursor: pointer;
+  }
+  #logo span { color: var(--accent2); }
+
+  .nav-btn {
+    background: var(--border);
+    border: none;
+    color: var(--muted);
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    transition: color 0.15s, background 0.15s;
+    flex-shrink: 0;
+  }
+  .nav-btn:hover { background: var(--accent); color: var(--bg); }
+
+  #url-bar {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    min-width: 0;
+  }
+  #url-bar:focus { border-color: var(--accent); box-shadow: var(--glow); }
+  #url-bar::placeholder { color: var(--muted); }
+
+  #go-btn {
+    background: var(--accent);
+    border: none;
+    color: var(--bg);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 7px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: opacity 0.15s, box-shadow 0.15s;
+    flex-shrink: 0;
+  }
+  #go-btn:hover { opacity: 0.85; box-shadow: var(--glow); }
+
+  /* bookmark star button in topbar */
+  #bookmark-btn {
+    background: var(--border);
+    border: none;
+    color: var(--muted);
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    transition: color 0.15s, background 0.15s;
+    flex-shrink: 0;
+  }
+  #bookmark-btn:hover { background: var(--accent3); color: var(--bg); }
+  #bookmark-btn.bookmarked { color: var(--accent3); background: rgba(255,183,0,0.15); }
+
+  #cookie-btn {
+    background: var(--border);
+    border: none;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: color 0.15s, background 0.15s;
+  }
+  #cookie-btn:hover { background: var(--accent2); color: #fff; }
+
+  /* ── SETUP BANNER ── */
+  #setup-banner {
+    position: relative; z-index: 10;
+    background: #1a1000; border-bottom: 1px solid #ff9500;
+    color: #ff9500; font-size: 12px; padding: 8px 16px;
+    display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+  }
+  #setup-banner.hidden { display: none; }
+
+  /* ── MAIN ── */
+  #main { position: relative; z-index: 1; flex: 1; display: flex; overflow: hidden; }
+
+  /* ── HOME ── */
+  #home {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 28px; padding: 40px 20px;
+    animation: fadeIn 0.4s ease;
+    overflow-y: auto;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  #home-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(36px, 8vw, 72px);
+    font-weight: 800; color: var(--accent);
+    text-shadow: var(--glow); text-align: center; line-height: 1;
+  }
+  #home-title em { color: var(--accent2); font-style: normal; }
+  #home-sub { color: var(--muted); font-size: 13px; text-align: center; }
+
+  #search-wrap { display: flex; gap: 10px; width: 100%; max-width: 560px; }
+
+  #home-search {
+    flex: 1; background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); font-family: 'DM Mono', monospace; font-size: 14px;
+    padding: 12px 16px; border-radius: 10px; outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  #home-search:focus { border-color: var(--accent); box-shadow: var(--glow); }
+  #home-search::placeholder { color: var(--muted); }
+
+  #home-go {
+    background: var(--accent); border: none; color: var(--bg);
+    font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 500;
+    padding: 12px 20px; border-radius: 10px; cursor: pointer; transition: opacity 0.15s;
+  }
+  #home-go:hover { opacity: 0.85; }
+
+  /* quick links */
+  #quick-links { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 560px; }
+  .ql {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--muted); font-family: 'DM Mono', monospace; font-size: 12px;
+    padding: 6px 14px; border-radius: 20px; cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .ql:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── HOME PANELS (recent + bookmarks) ── */
+  #home-panels {
+    display: flex; gap: 20px; width: 100%; max-width: 700px; flex-wrap: wrap; justify-content: center;
+  }
+
+  .panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px; flex: 1; min-width: 240px; max-width: 340px;
+  }
+  .panel-title {
+    font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 1px;
+    margin-bottom: 12px; display: flex; align-items: center; gap: 8px;
+  }
+  .panel-title span { font-size: 14px; }
+
+  .panel-empty { color: var(--muted); font-size: 12px; text-align: center; padding: 12px 0; }
+
+  .panel-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 8px; border-radius: 6px; cursor: pointer;
+    transition: background 0.15s; group: true;
+  }
+  .panel-item:hover { background: var(--border); }
+
+  .panel-item-text {
+    flex: 1; font-size: 12px; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .panel-item-sub { font-size: 11px; color: var(--muted); }
+
+  .panel-item-del {
+    background: none; border: none; color: var(--muted);
+    cursor: pointer; font-size: 14px; padding: 0 2px; line-height: 1;
+    opacity: 0; transition: opacity 0.15s, color 0.15s;
+    flex-shrink: 0;
+  }
+  .panel-item:hover .panel-item-del { opacity: 1; }
+  .panel-item-del:hover { color: var(--accent2); }
+
+  /* ── IFRAME VIEW ── */
+  #frame-wrap { flex: 1; display: none; flex-direction: column; }
+  #frame-wrap.visible { display: flex; }
+
+  #loading-bar { height: 2px; background: var(--border); flex-shrink: 0; overflow: hidden; }
+  #loading-progress {
+    height: 100%; width: 0%; background: var(--accent);
+    transition: width 0.3s ease; box-shadow: 0 0 8px var(--accent);
+  }
+
+  #proxy-frame { flex: 1; border: none; background: #fff; }
+
+  /* ── ERROR ── */
+  #error-screen {
+    display: none; flex: 1; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 16px; color: var(--accent2); font-size: 14px; text-align: center; padding: 40px;
+  }
+  #error-screen.visible { display: flex; }
+  #error-screen .code { font-size: 64px; font-family: 'Syne', sans-serif; font-weight: 800; }
+  #error-screen p { color: var(--muted); max-width: 400px; }
+
+  /* ── MODALS (shared styles) ── */
+  .modal {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7); z-index: 100;
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal.open { display: flex; }
+
+  .modal-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; width: 100%; max-width: 560px; max-height: 70vh;
+    display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 0 40px rgba(0,0,0,0.8);
+  }
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
+  }
+  .modal-header h2 { font-family: 'Syne', sans-serif; font-size: 16px; color: var(--accent); }
+  .modal-close {
+    background: none; border: none; color: var(--muted);
+    font-size: 20px; cursor: pointer; line-height: 1;
+  }
+  .modal-close:hover { color: var(--accent2); }
+  .modal-content {
+    padding: 16px 20px; overflow-y: auto; font-size: 12px;
+    line-height: 1.8; color: var(--muted); flex: 1;
+  }
+
+  /* cookie modal specifics */
+  .cookie-host { color: var(--accent); font-size: 11px; margin-top: 12px; margin-bottom: 4px; }
+  .cookie-row { display: flex; gap: 8px; }
+  .cookie-name { color: var(--text); }
+  .cookie-val { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+
+  /* bookmarks modal list item */
+  .bm-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px; border-radius: 6px; cursor: pointer;
+    transition: background 0.15s;
+  }
+  .bm-item:hover { background: var(--border); }
+  .bm-item-text { flex: 1; }
+  .bm-item-title { font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bm-item-url   { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bm-del {
+    background: none; border: none; color: var(--muted);
+    cursor: pointer; font-size: 14px; flex-shrink: 0;
+    opacity: 0; transition: opacity 0.15s, color 0.15s;
+  }
+  .bm-item:hover .bm-del { opacity: 1; }
+  .bm-del:hover { color: var(--accent2); }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ══ TOP BAR ══ -->
+<div id="topbar">
+  <div id="logo" title="Go home">pr<span>0</span>xy</div>
+  <button class="nav-btn" id="nav-back"    title="Back">&#8592;</button>
+  <button class="nav-btn" id="nav-forward" title="Forward">&#8594;</button>
+  <button class="nav-btn" id="nav-refresh" title="Refresh">&#8635;</button>
+  <input id="url-bar" type="text" placeholder="Enter URL or search…" spellcheck="false" autocomplete="off">
+  <button id="go-btn">Go</button>
+  <button id="bookmark-btn" title="Bookmark this page">☆</button>
+  <button id="cookie-btn">🍪 Cookies</button>
+</div>
+
+<!-- ══ SETUP WARNING ══ -->
+<div id="setup-banner" class="hidden">
+  ⚠ Set your Railway URL — open this file in a text editor and replace <strong>YOUR_RAILWAY_URL_HERE</strong> in the SERVER variable.
+</div>
+
+<!-- ══ MAIN ══ -->
+<div id="main">
+
+  <!-- home -->
+  <div id="home">
+    <div id="home-title">pr<em>0</em>xy</div>
+    <div id="home-sub">search the web or enter a URL</div>
+    <div id="search-wrap">
+      <input id="home-search" type="text" placeholder="Search or enter URL…" spellcheck="false" autocomplete="off">
+      <button id="home-go">Go</button>
+    </div>
+    <div id="quick-links">
+      <div class="ql" data-url="https://wikipedia.org">Wikipedia</div>
+      <div class="ql" data-url="https://github.com">GitHub</div>
+      <div class="ql" data-url="https://news.ycombinator.com">Hacker News</div>
+      <div class="ql" data-url="https://reddit.com">Reddit</div>
+      <div class="ql" data-url="https://stackoverflow.com">Stack Overflow</div>
+    </div>
+
+    <!-- recent searches + bookmarks panels -->
+    <div id="home-panels">
+      <div class="panel" id="panel-recent">
+        <div class="panel-title"><span>🕒</span> Recent</div>
+        <div id="recent-list"><div class="panel-empty">No recent searches yet.</div></div>
+      </div>
+      <div class="panel" id="panel-bookmarks">
+        <div class="panel-title"><span>★</span> Bookmarks</div>
+        <div id="bookmark-list"><div class="panel-empty">No bookmarks yet. Hit ☆ while browsing to save a page.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- iframe -->
+  <div id="frame-wrap">
+    <div id="loading-bar"><div id="loading-progress"></div></div>
+    <iframe id="proxy-frame" sandbox="allow-scripts allow-forms allow-same-origin allow-popups"></iframe>
+  </div>
+
+  <!-- error -->
+  <div id="error-screen">
+    <div class="code">!</div>
+    <strong id="error-title">Something went wrong</strong>
+    <p id="error-msg">The page could not be loaded.</p>
+  </div>
+</div>
+
+<!-- ══ COOKIE MODAL ══ -->
+<div id="cookie-modal" class="modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2>🍪 Stored Cookies</h2>
+      <button class="modal-close" id="cookie-close">&times;</button>
+    </div>
+    <div class="modal-content" id="cookie-content">
+      <div class="panel-empty">No cookies stored yet.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ BOOKMARKS MODAL ══ -->
+<div id="bm-modal" class="modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2>★ Bookmarks</h2>
+      <button class="modal-close" id="bm-close">&times;</button>
+    </div>
+    <div class="modal-content" id="bm-modal-list">
+      <div class="panel-empty">No bookmarks yet.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SCRIPT ══ -->
+<script>
+// ╔══════════════════════════════════════════════════════╗
+// ║  Set your Railway URL here                          ║
+// ╚══════════════════════════════════════════════════════╝
+const SERVER = "https://my-proxy-production-cc8d.up.railway.app";
+
+// ── elements ──────────────────────────────────────────
+const urlBar       = document.getElementById("url-bar");
+const goBtn        = document.getElementById("go-btn");
+const navBack      = document.getElementById("nav-back");
+const navForward   = document.getElementById("nav-forward");
+const navRefresh   = document.getElementById("nav-refresh");
+const home         = document.getElementById("home");
+const homeSearch   = document.getElementById("home-search");
+const homeGo       = document.getElementById("home-go");
+const frameWrap    = document.getElementById("frame-wrap");
+const proxyFrame   = document.getElementById("proxy-frame");
+const loadingProg  = document.getElementById("loading-progress");
+const errorScreen  = document.getElementById("error-screen");
+const errorTitle   = document.getElementById("error-title");
+const errorMsg     = document.getElementById("error-msg");
+const cookieBtn    = document.getElementById("cookie-btn");
+const cookieModal  = document.getElementById("cookie-modal");
+const cookieClose  = document.getElementById("cookie-close");
+const cookieContent= document.getElementById("cookie-content");
+const bookmarkBtn  = document.getElementById("bookmark-btn");
+const setupBanner  = document.getElementById("setup-banner");
+
+// ── setup check ───────────────────────────────────────
+if (!SERVER || SERVER.includes("YOUR_RAILWAY_URL_HERE")) {
+  setupBanner.classList.remove("hidden");
+}
+
+// ══════════════════════════════════════════════════════
+//  RECENT SEARCHES  (stored in localStorage)
+// ══════════════════════════════════════════════════════
+const MAX_RECENT = 10;
+
+function getRecent() {
+  try { return JSON.parse(localStorage.getItem("proxy_recent") || "[]"); } catch { return []; }
+}
+function saveRecent(arr) {
+  localStorage.setItem("proxy_recent", JSON.stringify(arr));
+}
+function addRecent(query) {
+  let arr = getRecent().filter(r => r.query !== query);
+  arr.unshift({ query, time: Date.now() });
+  if (arr.length > MAX_RECENT) arr = arr.slice(0, MAX_RECENT);
+  saveRecent(arr);
+  renderRecent();
+}
+function renderRecent() {
+  const list = document.getElementById("recent-list");
+  const arr  = getRecent();
+  if (!arr.length) { list.innerHTML = '<div class="panel-empty">No recent searches yet.</div>'; return; }
+  list.innerHTML = arr.map((r, i) => `
+    <div class="panel-item" data-idx="${i}">
+      <div class="panel-item-text">${escHtml(r.query)}</div>
+      <button class="panel-item-del" data-del-recent="${i}" title="Remove">×</button>
+    </div>`).join("");
+
+  list.querySelectorAll(".panel-item").forEach(el => {
+    el.addEventListener("click", e => {
+      if (e.target.dataset.delRecent !== undefined) return;
+      const idx = +el.dataset.idx;
+      navigate(getRecent()[idx].query);
+    });
+  });
+  list.querySelectorAll("[data-del-recent]").forEach(btn => {
+    btn.addEventListener("click", e => {
+      e.stopPropagation();
+      const arr2 = getRecent();
+      arr2.splice(+btn.dataset.delRecent, 1);
+      saveRecent(arr2);
+      renderRecent();
+    });
+  });
+}
+
+// ══════════════════════════════════════════════════════
+//  BOOKMARKS  (stored in localStorage)
+// ══════════════════════════════════════════════════════
+function getBookmarks() {
+  try { return JSON.parse(localStorage.getItem("proxy_bookmarks") || "[]"); } catch { return []; }
+}
+function saveBookmarks(arr) {
+  localStorage.setItem("proxy_bookmarks", JSON.stringify(arr));
+}
+function isBookmarked(url) {
+  return getBookmarks().some(b => b.url === url);
+}
+function toggleBookmark(url, title) {
+  let arr = getBookmarks();
+  const idx = arr.findIndex(b => b.url === url);
+  if (idx >= 0) {
+    arr.splice(idx, 1);
+  } else {
+    arr.unshift({ url, title: title || url, time: Date.now() });
+  }
+  saveBookmarks(arr);
+  updateBookmarkBtn(url);
+  renderBookmarks();
+}
+function updateBookmarkBtn(url) {
+  if (!url) { bookmarkBtn.textContent = "☆"; bookmarkBtn.classList.remove("bookmarked"); return; }
+  if (isBookmarked(url)) {
+    bookmarkBtn.textContent = "★";
+    bookmarkBtn.classList.add("bookmarked");
+    bookmarkBtn.title = "Remove bookmark";
+  } else {
+    bookmarkBtn.textContent = "☆";
+    bookmarkBtn.classList.remove("bookmarked");
+    bookmarkBtn.title = "Bookmark this page";
+  }
+}
+function renderBookmarks() {
+  const list   = document.getElementById("bookmark-list");
+  const modal  = document.getElementById("bm-modal-list");
+  const arr    = getBookmarks();
+
+  if (!arr.length) {
+    const empty = '<div class="panel-empty">No bookmarks yet. Hit ☆ while browsing to save a page.</div>';
+    list.innerHTML = empty;
+    modal.innerHTML = empty;
+    return;
+  }
+
+  const makeItem = (b, i, inModal) => `
+    <div class="${inModal ? "bm-item" : "panel-item"}" data-bm-idx="${i}">
+      <div class="${inModal ? "bm-item-text" : "panel-item-text"}">
+        ${inModal
+          ? `<div class="bm-item-title">${escHtml(b.title)}</div>
+             <div class="bm-item-url">${escHtml(b.url)}</div>`
+          : escHtml(b.title)
+        }
+      </div>
+      <button class="${inModal ? "bm-del" : "panel-item-del"}" data-del-bm="${i}" title="Remove">×</button>
+    </div>`;
+
+  list.innerHTML  = arr.map((b, i) => makeItem(b, i, false)).join("");
+  modal.innerHTML = arr.map((b, i) => makeItem(b, i, true)).join("");
+
+  [list, modal].forEach(container => {
+    container.querySelectorAll("[data-bm-idx]").forEach(el => {
+      el.addEventListener("click", e => {
+        if (e.target.dataset.delBm !== undefined) return;
+        const b = getBookmarks()[+el.dataset.bmIdx];
+        if (b) { document.getElementById("bm-modal").classList.remove("open"); navigate(b.url); }
+      });
+    });
+    container.querySelectorAll("[data-del-bm]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        e.stopPropagation();
+        const arr2 = getBookmarks();
+        arr2.splice(+btn.dataset.delBm, 1);
+        saveBookmarks(arr2);
+        renderBookmarks();
+        updateBookmarkBtn(currentUrl);
+      });
+    });
+  });
+}
+
+// ── bookmark button in topbar ─────────────────────────
+let currentUrl   = "";
+let currentTitle = "";
+
+bookmarkBtn.addEventListener("click", () => {
+  if (!currentUrl) return;
+  toggleBookmark(currentUrl, currentTitle || currentUrl);
+});
+
+// ── bookmark modal ────────────────────────────────────
+// (open via... we'll add a bookmarks link on home page)
+document.getElementById("bm-close").addEventListener("click",  () => document.getElementById("bm-modal").classList.remove("open"));
+document.getElementById("bm-modal").addEventListener("click",  e => { if (e.target === document.getElementById("bm-modal")) document.getElementById("bm-modal").classList.remove("open"); });
+
+// make panel bookmark title clickable to open full modal
+document.getElementById("panel-bookmarks").querySelector(".panel-title").style.cursor = "pointer";
+document.getElementById("panel-bookmarks").querySelector(".panel-title").addEventListener("click", () => {
+  renderBookmarks();
+  document.getElementById("bm-modal").classList.add("open");
+});
+
+// ══════════════════════════════════════════════════════
+//  NAV HISTORY
+// ══════════════════════════════════════════════════════
+let navHistory = [];
+let histIdx    = -1;
+
+function pushHistory(url) {
+  navHistory = navHistory.slice(0, histIdx + 1);
+  navHistory.push(url);
+  histIdx = navHistory.length - 1;
+  updateNavButtons();
+}
+function updateNavButtons() {
+  navBack.style.opacity    = histIdx <= 0 ? "0.3" : "1";
+  navForward.style.opacity = histIdx >= navHistory.length - 1 ? "0.3" : "1";
+}
+updateNavButtons();
+
+// ── loading bar ───────────────────────────────────────
+function startLoading() {
+  loadingProg.style.transition = "none";
+  loadingProg.style.width = "0%";
+  requestAnimationFrame(() => {
+    loadingProg.style.transition = "width 0.8s ease";
+    loadingProg.style.width = "70%";
+  });
+}
+function doneLoading() {
+  loadingProg.style.transition = "width 0.2s ease";
+  loadingProg.style.width = "100%";
+  setTimeout(() => { loadingProg.style.width = "0%"; }, 400);
+}
+
+// ══════════════════════════════════════════════════════
+//  NAVIGATE
+// ══════════════════════════════════════════════════════
+function navigate(input, addToHistory = true) {
+  input = input.trim();
+  if (!input) return;
+
+  if (SERVER.includes("YOUR_RAILWAY_URL_HERE")) {
+    showError("Not configured", "Please set your Railway server URL in the HTML file.");
+    return;
+  }
+
+  const looksLikeUrl = /^https?:\/\//i.test(input) ||
+    (/^[a-zA-Z0-9-]+(\.[a-zA-Z]{2,})(\/|$)/.test(input) && !input.includes(" "));
+
+  let proxyUrl, displayUrl;
+
+  if (looksLikeUrl) {
+    if (!/^https?:\/\//i.test(input)) input = "https://" + input;
+    proxyUrl   = SERVER + "/proxy?url=" + encodeURIComponent(input);
+    displayUrl = input;
+    urlBar.value = input;
+  } else {
+    proxyUrl   = SERVER + "/search?q=" + encodeURIComponent(input);
+    displayUrl = "";
+    urlBar.value = input;
+    addRecent(input);
+  }
+
+  currentUrl   = displayUrl;
+  currentTitle = displayUrl;
+  updateBookmarkBtn(displayUrl);
+
+  showFrame(proxyUrl);
+  if (addToHistory) pushHistory(proxyUrl);
+}
+
+function showFrame(proxyUrl) {
+  home.style.display = "none";
+  errorScreen.classList.remove("visible");
+  frameWrap.classList.add("visible");
+  startLoading();
+  proxyFrame.src = proxyUrl;
+}
+function showHome() {
+  frameWrap.classList.remove("visible");
+  errorScreen.classList.remove("visible");
+  home.style.display = "";
+  currentUrl = "";
+  updateBookmarkBtn("");
+  renderRecent();
+  renderBookmarks();
+}
+function showError(title, msg) {
+  frameWrap.classList.remove("visible");
+  home.style.display = "none";
+  errorScreen.classList.add("visible");
+  errorTitle.textContent = title;
+  errorMsg.textContent   = msg;
+}
+
+// ── iframe events ─────────────────────────────────────
+proxyFrame.addEventListener("load", () => {
+  doneLoading();
+  try {
+    const src    = proxyFrame.src;
+    const u      = new URL(src);
+    const proxied = u.searchParams.get("url");
+    if (proxied) {
+      urlBar.value = proxied;
+      currentUrl   = proxied;
+      updateBookmarkBtn(proxied);
+    }
+  } catch {}
+});
+proxyFrame.addEventListener("error", () => {
+  doneLoading();
+  showError("Connection Error", "Could not reach the proxy server. Is Railway running?");
+});
+
+// ── input handlers ────────────────────────────────────
+goBtn.addEventListener("click", () => navigate(urlBar.value));
+urlBar.addEventListener("keydown", e => { if (e.key === "Enter") navigate(urlBar.value); });
+homeGo.addEventListener("click", () => navigate(homeSearch.value));
+homeSearch.addEventListener("keydown", e => { if (e.key === "Enter") navigate(homeSearch.value); });
+
+document.querySelectorAll(".ql").forEach(el => {
+  el.addEventListener("click", () => navigate(el.dataset.url));
+});
+
+// ── nav buttons ───────────────────────────────────────
+navBack.addEventListener("click", () => {
+  if (histIdx > 0) { histIdx--; updateNavButtons(); showFrame(navHistory[histIdx]); }
+});
+navForward.addEventListener("click", () => {
+  if (histIdx < navHistory.length - 1) { histIdx++; updateNavButtons(); showFrame(navHistory[histIdx]); }
+});
+navRefresh.addEventListener("click", () => {
+  if (frameWrap.classList.contains("visible")) { startLoading(); proxyFrame.src = proxyFrame.src; }
+});
+
+// ── logo → home ───────────────────────────────────────
+document.getElementById("logo").addEventListener("click", () => {
+  urlBar.value = ""; showHome();
+});
+
+// ── cookie modal ──────────────────────────────────────
+cookieBtn.addEventListener("click", async () => {
+  cookieModal.classList.add("open");
+  cookieContent.innerHTML = '<div class="panel-empty">Loading…</div>';
+  try {
+    const res  = await fetch(SERVER + "/cookies");
+    const jar  = await res.json();
+    const hosts = Object.keys(jar);
+    if (!hosts.length) { cookieContent.innerHTML = '<div class="panel-empty">No cookies stored yet.</div>'; return; }
+    let html = "";
+    for (const host of hosts) {
+      html += `<div class="cookie-host">${host}</div>`;
+      for (const [name, value] of Object.entries(jar[host])) {
+        html += `<div class="cookie-row">
+          <span class="cookie-name">${escHtml(name)}</span>
+          <span style="color:var(--muted)">=</span>
+          <span class="cookie-val" title="${escHtml(value)}">${escHtml(value)}</span>
+        </div>`;
+      }
+    }
+    cookieContent.innerHTML = html;
+  } catch (e) {
+    cookieContent.innerHTML = `<div style="color:var(--accent2);padding:20px">Could not reach server: ${e.message}</div>`;
+  }
+});
+cookieClose.addEventListener("click", () => cookieModal.classList.remove("open"));
+cookieModal.addEventListener("click", e => { if (e.target === cookieModal) cookieModal.classList.remove("open"); });
+
+// ── helpers ───────────────────────────────────────────
+function escHtml(str) {
+  return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+// ── init ──────────────────────────────────────────────
+renderRecent();
+renderBookmarks();
+homeSearch.focus();
+</script>
+</body>
+</html>
